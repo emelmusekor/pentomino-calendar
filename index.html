@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>펜토미노 달력</title>
+<meta name="description" content="조각을 맞춰 오늘 날짜만 남기는 달력 퍼즐">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 3'><rect width='3' height='3' fill='%23e8dcc6'/><path d='M0 0h2v1H1v2H0z' fill='%23c8553d'/><path d='M2 0h1v3H1V2h1z' fill='%232f6f6a'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app">
+  <header>
+    <button class="nav" id="prev" aria-label="이전 날">‹</button>
+    <div id="dateLabel"></div>
+    <button class="nav" id="next" aria-label="다음 날">›</button>
+    <button id="yearBtn" aria-label="2027년 지도"><b id="count">0</b>/365</button>
+  </header>
+  <div id="year" hidden><div class="ycard"><div class="yhead"><b>2027</b><span id="ycount"></span><button id="yclose" aria-label="닫기">✕</button></div><div id="ygrid"></div></div></div>
+  <div id="stage">
+    <div id="board"></div>
+  </div>
+  <div id="tools">
+    <button id="rot" title="돌리기 (R)" aria-label="돌리기">⟳</button>
+    <button id="flip" title="뒤집기 (F)" aria-label="뒤집기">⇋</button>
+    <span id="timer">0:00</span>
+    <button id="hint" title="힌트" aria-label="힌트">💡</button>
+    <button id="reset" title="다시" aria-label="다시">↺</button>
+  </div>
+  <div id="tray"></div>
+  <div id="win" hidden>
+    <div class="card">
+      <div id="winDate"></div>
+      <div id="winTime"></div>
+      <div id="winSub"></div>
+      <div class="row">
+        <button id="again">다시</button>
+        <button id="tomorrow">다음 날 ›</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="solver.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
