@@ -20,12 +20,24 @@
   };
 
   // ---------- 크기 ----------
+  const WIDE = matchMedia('(min-width:860px),(min-width:600px) and (orientation:landscape)');
+  // 남은 자리에 조각 열 개가 모두 들어오게 줄 수와 크기를 고른다
+  function fitTray(width, room, cap) {
+    let best = 0, cols = 4;
+    for (let n = 2; n <= 10; n++) {
+      const rows = Math.ceil(10 / n), s = Math.min((width - 6 * (n - 1)) / n, (room - 6 * (rows - 1)) / rows, cap * 4.4);
+      if (s > best + 1) { best = s; cols = n; }
+    }
+    u = Math.max(11, Math.floor(best / 4.4));
+    tray.style.maxWidth = Math.ceil(cols * u * 4.4 + 6 * (cols - 1) + 2) + 'px';
+  }
   function layout() {
-    const wide = innerWidth >= 860;
+    const wide = WIDE.matches, tip = $('#tip').hidden ? 0 : $('#tip').offsetHeight + 10;
     const availW = wide ? Math.min(innerWidth * 0.55, 560) : innerWidth - 32;
-    const availH = wide ? innerHeight - 140 : innerHeight * 0.62 - 60;
-    cs = Math.floor(Math.max(36, Math.min(availW / 7, availH / 8, 72)));
-    u = Math.round(cs * (wide ? 0.5 : 0.36));
+    const availH = wide ? innerHeight - 148 - tip : innerHeight * 0.62 - 60;
+    cs = Math.floor(Math.max(wide ? 26 : 36, Math.min(availW / 7, availH / 8, 72)));
+    if (wide) fitTray(Math.min(innerWidth, 1100) - 32 - 28 - cs * 7, innerHeight - 92 - tip, cs * 0.5);
+    else fitTray(Math.min(innerWidth - 24, 640), innerHeight - (12 + 44 + 10 + tip + cs * 8 + 10 + 42 + 10 + 10), cs * 0.36);
     document.documentElement.style.setProperty('--cs', cs + 'px');
     document.documentElement.style.setProperty('--u', u + 'px');
     for (const p of pieces) if (p.at) placeEl(p);
@@ -191,9 +203,14 @@
     if (timerOn) { elapsed = (performance.now() - startTime) / 1000; $('#timer').textContent = fmt(elapsed); }
   }, 250);
 
+  // 다른 화면을 보는 동안에는 시간을 멈추고, 다시 조각을 잡으면 이어서 잰다
+  document.addEventListener('visibilitychange', () => { if (document.hidden && timerOn) { timerOn = false; save(); } });
+  addEventListener('pagehide', () => { if (timerOn) save(); });
+
   // ---------- 저장 ----------
   function save() {
     if (solved) return;
+    if (pieces.some(p => p.at)) $('#tip').hidden = true;
     store.set('wip:' + key(date), { pcs: pieces.map(p => ({ s: p.shape, a: p.at })), t: elapsed, h: hintsUsed });
   }
 
@@ -216,7 +233,8 @@
       $('#winTime').textContent = fmt(elapsed);
       const n = yearCount(rec); updateCount();
       $('#winSub').textContent = (hintsUsed ? `💡 ${hintsUsed}   ` : '') + `📅 ${n} / 365`;
-      $('#win').hidden = false;
+      $('#tomorrow').textContent = k === YEAR + '-12-31' ? '달력 보기' : '다음 날 ›';
+      if (key(date) === k && solved) $('#win').hidden = false;
     }, 700);
   }
 
@@ -247,7 +265,7 @@
     hintsUsed++;
     save(); checkWin();
   };
-  $('#reset').onclick = () => { if (!solved) { pieces.forEach(toTray); select(null); save(); } };
+  $('#reset').onclick = () => { if (solved) $('#again').click(); else { pieces.forEach(toTray); select(null); save(); } };
 
   // ---------- 날짜 ----------
   const labelOf = d => `${d.getMonth() + 1}월 ${d.getDate()}일 ${P.WD[d.getDay()]}요일`;
@@ -268,17 +286,18 @@
       elapsed = wip.t || 0; hintsUsed = wip.h || 0;
     }
     $('#timer').textContent = fmt(elapsed);
+    $('#tip').hidden = yearCount(store.get('done', {})) > 0 || pieces.some(p => p.at);
     layout();
   }
   const shift = n => { const d = new Date(date); d.setDate(d.getDate() + n); if (d.getFullYear() === YEAR) setDate(d); };
   $('#prev').onclick = () => shift(-1);
   $('#next').onclick = () => shift(1);
-  $('#tomorrow').onclick = () => shift(1);
+  $('#tomorrow').onclick = () => { if (key(date) === YEAR + '-12-31') { $('#win').hidden = true; openYear(); } else shift(1); };
   $('#again').onclick = () => { store.set('wip:' + key(date), null); setDate(new Date(date)); };
   $('#win').onclick = e => { if (e.target.id === 'win') $('#win').hidden = true; };
 
   const dl = $('#dateLabel');
-  dl.innerHTML = '<span></span><input id="dateInput" type="date">';
+  dl.innerHTML = '<span></span><input id="dateInput" type="date" aria-label="날짜 고르기">';
   $('#dateInput').min = YEAR + '-01-01'; $('#dateInput').max = YEAR + '-12-31';
   $('#dateInput').addEventListener('change', e => { if (e.target.value && e.target.value.startsWith(YEAR + '-')) { const [y, m, d] = e.target.value.split('-').map(Number); setDate(new Date(y, m - 1, d)); } });
 
@@ -305,10 +324,13 @@
       for (let d = 1; d <= n; d++) {
         const day = new Date(YEAR, m, d), r = rec[key(day)];
         const b = document.createElement('button'); b.className = 'd' + (r ? (r.h ? ' hinted' : ' done') : '') + (key(day) === key(date) ? ' cur' : '');
-        b.textContent = d;
+        b.textContent = d; b.setAttribute('aria-label', `${m + 1}월 ${d}일` + (r ? ' 완성' : ''));
         b.onclick = () => { $('#year').hidden = true; setDate(day); };
         grid.appendChild(b);
       }
+      const got = Object.keys(rec).filter(k => k.startsWith(`${YEAR}-${String(m + 1).padStart(2, '0')}-`)).length;
+      if (got) box.querySelector('h4').textContent = `${m + 1}월 ${got}/${n}`;
+      if (got === n) box.classList.add('full');
       g.appendChild(box);
     }
     $('#ycount').textContent = `${yearCount(rec)} / 365`;
