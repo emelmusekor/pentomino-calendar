@@ -87,6 +87,8 @@
       const p = { key: k, shape: P.norm(SHAPES[k]), at: null, el, slot };
       renderPiece(p); slot.appendChild(el);
       el.addEventListener('pointerdown', e => onDown(e, p));
+      // 조각을 휙 놓은 뒤 바로 누른 단추를 브라우저가 삼키지 않게
+      el.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
       pieces.push(p);
     });
   }
