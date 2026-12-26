@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<script>/* 파일 하나를 못 받으면 한 번만 스스로 다시 연다 */addEventListener('error',function(e){var t=e.target,k='re:'+location.pathname;if(!t||!(t.tagName==='SCRIPT'||(t.rel==='stylesheet'&&t.href.indexOf(location.origin)===0))||performance.now()>2e4)return;try{if(Date.now()-(+sessionStorage.getItem(k)||0)<6e5)return;sessionStorage.setItem(k,Date.now());setTimeout(function(){location.reload()},900)}catch(_){}},true)</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>펜토미노 달력</title>
 <meta name="description" content="조각 열 개를 맞춰 오늘의 월, 일, 요일 칸만 남기는 달력 퍼즐입니다. 2027년 365일이 날마다 다른 문제입니다.">
