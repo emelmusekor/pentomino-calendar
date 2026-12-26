@@ -34,10 +34,10 @@
   function layout() {
     const wide = WIDE.matches, tip = $('#tip').hidden ? 0 : $('#tip').offsetHeight + 10;
     const availW = wide ? Math.min(innerWidth * 0.55, 560) : innerWidth - 32;
-    const availH = wide ? innerHeight - 148 - tip : innerHeight * 0.62 - 60;
+    const availH = wide ? innerHeight - 156 - tip : innerHeight * 0.62 - 60;
     cs = Math.floor(Math.max(wide ? 26 : 36, Math.min(availW / 7, availH / 8, 72)));
     if (wide) fitTray(Math.min(innerWidth, 1100) - 32 - 28 - cs * 7, innerHeight - 92 - tip, cs * 0.5);
-    else fitTray(Math.min(innerWidth - 24, 640), innerHeight - (12 + 44 + 10 + tip + cs * 8 + 10 + 42 + 10 + 10), cs * 0.36);
+    else fitTray(Math.min(innerWidth - 24, 640), innerHeight - (12 + 44 + 10 + tip + cs * 8 + 10 + 50 + 10 + 10), cs * 0.36);
     document.documentElement.style.setProperty('--cs', cs + 'px');
     document.documentElement.style.setProperty('--u', u + 'px');
     for (const p of pieces) if (p.at) placeEl(p);
@@ -207,10 +207,15 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden && timerOn) { timerOn = false; save(); } });
   addEventListener('pagehide', () => { if (timerOn) save(); });
 
+  // 모두 뺀 뒤 새 조각을 놓기 전까지는 되돌릴 수 있다
+  let undo = null;
+  const resetLabel = t => ($('#reset small').textContent = t);
+  function setUndo(u) { undo = u; resetLabel(u ? '되돌리기' : '모두 빼기'); }
+
   // ---------- 저장 ----------
   function save() {
     if (solved) return;
-    if (pieces.some(p => p.at)) $('#tip').hidden = true;
+    if (pieces.some(p => p.at)) { $('#tip').hidden = true; setUndo(null); }
     store.set('wip:' + key(date), { pcs: pieces.map(p => ({ s: p.shape, a: p.at })), t: elapsed, h: hintsUsed });
   }
 
@@ -220,7 +225,7 @@
     const covered = new Set(); for (const p of pieces) if (p.at) cellsOf(p).forEach(i => covered.add(i));
     const need = CELLS.filter((c, i) => c && !holes.includes(i)).length;
     if (covered.size !== need) return;
-    solved = true; timerOn = false; select(null);
+    solved = true; timerOn = false; select(null); resetLabel('다시 풀기');
     const k = key(date), rec = store.get('done', {});
     const prev = rec[k];
     const better = !prev || (hintsUsed === 0 && (prev.h > 0 || elapsed < prev.t)) || (prev.h > 0 && hintsUsed > 0 && elapsed < prev.t);
@@ -232,7 +237,7 @@
       $('#winDate').textContent = labelOf(date);
       $('#winTime').textContent = fmt(elapsed);
       const n = yearCount(rec); updateCount();
-      $('#winSub').textContent = (hintsUsed ? `💡 ${hintsUsed}   ` : '') + `📅 ${n} / 365`;
+      $('#winSub').textContent = (hintsUsed ? `힌트 ${hintsUsed}번 · ` : '') + `365일 중 ${n}일 완성`;
       $('#tomorrow').textContent = k === YEAR + '-12-31' ? '달력 보기' : '다음 날 ›';
       if (key(date) === k && solved) $('#win').hidden = false;
     }, 700);
@@ -265,12 +270,17 @@
     hintsUsed++;
     save(); checkWin();
   };
-  $('#reset').onclick = () => { if (solved) $('#again').click(); else { pieces.forEach(toTray); select(null); save(); } };
+  $('#reset').onclick = () => {
+    if (solved) return $('#again').click();
+    if (undo) undo.forEach((s, i) => { const p = pieces[i]; p.shape = s.s; renderPiece(p); if (s.a && fits(p, s.a)) toBoard(p, s.a); });
+    else if (pieces.some(p => p.at)) { setUndo(pieces.map(p => ({ s: p.shape, a: p.at }))); pieces.forEach(toTray); }
+    select(null); save();
+  };
 
   // ---------- 날짜 ----------
   const labelOf = d => `${d.getMonth() + 1}월 ${d.getDate()}일 ${P.WD[d.getDay()]}요일`;
   function setDate(d) {
-    date = d; solved = false; timerOn = false; elapsed = 0; hintsUsed = 0;
+    date = d; solved = false; timerOn = false; elapsed = 0; hintsUsed = 0; setUndo(null);
     board.classList.remove('solved'); $('#win').hidden = true;
     holes = P.holesFor(date);
     cellEls.forEach((el, i) => el && el.classList.toggle('hole', holes.includes(i)));
